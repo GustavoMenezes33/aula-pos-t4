@@ -56,11 +56,49 @@ O `.env` já está no `.gitignore`. Nunca faça commit dele.
 
 ## 3. Executar a aplicação
 
+Na raiz do projeto, execute:
+
 ```bash
-uv run fastapi dev main.py
+uv run fastapi dev app/main.py
 ```
 
 A API sobe em modo de desenvolvimento, com recarga automática ao salvar o código, no endereço http://127.0.0.1:8000.
+
+## Estrutura do projeto
+
+```text
+app/
+├── main.py                    # Cria a aplicação e registra os routers
+├── models.py                  # Modelos de entrada e saída (Pydantic)
+├── utils.py                   # Logger, validação do token e chamada à Groq
+├── routers/
+│   ├── llm_router.py          # Rotas de IA (prefixo /ia)
+│   └── operacoes_router.py    # Rotas de operações matemáticas (prefixo /operacoes)
+└── docs/
+    └── padrao_de_desenvolvimento.md
+```
+
+## Rotas
+
+Todas as rotas usam o método `POST` e exigem o parâmetro de consulta `api_token`.
+
+### IA (`/ia`)
+
+| Rota | Entrada | Descrição |
+| --- | --- | --- |
+| `/ia/gerar_historia/v1` | Corpo JSON: `{"tema": "..."}` | Gera uma história sobre o tema informado, usando a Groq. |
+
+### Operações matemáticas (`/operacoes`)
+
+| Rota | Entrada | Descrição |
+| --- | --- | --- |
+| `/operacoes/soma/v1/{numero1}/{numero2}` | Números na URL | Soma dois números. **Obsoleta:** prefira a v2 ou a v3. |
+| `/operacoes/soma/v2` | Consulta: `?numero1=3&numero2=4` | Soma dois números. |
+| `/operacoes/soma/v3` | Corpo JSON: `{"numero1": 3, "numero2": 4}` | Soma dois números. |
+| `/operacoes/divisao/v1` | Corpo JSON: `{"numero1": 8, "numero2": 2}` | Divide o primeiro número pelo segundo. Retorna erro 400 se o divisor for zero. |
+| `/operacoes/operacao_matematica/v1` | Corpo JSON com os dois números e consulta `?operacao=` | Executa a operação escolhida: `soma`, `subtracao`, `multiplicacao` ou `divisao`. |
+
+Os números de entrada são inteiros. As rotas matemáticas respondem no formato `{"resultado": 7.0}`.
 
 ## 4. Testar
 
@@ -71,7 +109,7 @@ Todas as rotas exigem o parâmetro de consulta `api_token` com o mesmo valor def
 **Soma:**
 
 ```bash
-curl -X POST "http://127.0.0.1:8000/soma/v2?numero1=3&numero2=4&api_token=SEU_TOKEN"
+curl -X POST "http://127.0.0.1:8000/operacoes/soma/v2?numero1=3&numero2=4&api_token=SEU_TOKEN"
 ```
 
 Resposta esperada:
@@ -80,10 +118,24 @@ Resposta esperada:
 {"resultado": 7.0}
 ```
 
+**Operação matemática (multiplicação):**
+
+```bash
+curl -X POST "http://127.0.0.1:8000/operacoes/operacao_matematica/v1?operacao=multiplicacao&api_token=SEU_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"numero1": 6, "numero2": 7}'
+```
+
+Resposta esperada:
+
+```json
+{"resultado": 42.0}
+```
+
 **Gerar história:**
 
 ```bash
-curl -X POST "http://127.0.0.1:8000/gerar_historia/v1?api_token=SEU_TOKEN" \
+curl -X POST "http://127.0.0.1:8000/ia/gerar_historia/v1?api_token=SEU_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"tema": "um robô que aprende a cozinhar"}'
 ```
